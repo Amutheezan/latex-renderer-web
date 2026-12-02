@@ -8,7 +8,15 @@
   function keep(patch) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(load(), patch))); } catch (e) { } }
   function send(message) { setTimeout(function () { listeners.forEach(function (fn) { fn({ data: message }); }); }, 0); }
   function toast(text) { send({ cmd: 'toast', text: text }); }
+  // On an iPhone, a download link opened from the home screen app can leave the app with no way back: share sheet first (Save to Files).
   function download(file, blob) {
+    try {
+      var shared = new File([blob], file, { type: blob.type });
+      if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [shared] })) {
+        navigator.share({ files: [shared] }).catch(function () { });
+        return;
+      }
+    } catch (e) { }
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = file; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
