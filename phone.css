@@ -1,0 +1,15 @@
+/* The web version on a phone: the toolbar scrolls sideways, the editor sits above the preview, and what needs the Windows app is hidden. */
+#projects-toggle, #files-toggle, #templates-toggle, #tikz-toggle, [data-cmd="saveZip"] { display: none !important; }
+@media (max-width: 760px) {
+  .toolbar { overflow-x: auto; flex-wrap: nowrap; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; -webkit-overflow-scrolling: touch; }
+  .toolbar .group, .toolbar button, .toolbar select { flex: none; }
+  button, select { min-height: 40px; }
+  #split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  #divider, #files { display: none !important; }
+  #editor-wrap { grid-column: 1; grid-row: 1; }
+  #preview { grid-column: 1; grid-row: 2; }
+  #preview { padding: 12px 14px 24px; }
+  textarea { font-size: 16px; }
+  .statusbar { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .statusbar span:last-child { display: none; }
+}

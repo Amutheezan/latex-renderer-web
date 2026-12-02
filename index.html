@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LaTeX">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>LaTeX Renderer</title>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="phone.css">
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']],
+      processEscapes: true,
+      processEnvironments: true,
+      tags: 'ams'
+    },
+    svg: { fontCache: 'none' },          // every SVG carries its own glyphs, so it exports as is
+    options: {
+      enableMenu: false,
+      menuOptions: { settings: { assistiveMml: false, explorer: false } }
+    },
+    startup: { typeset: false }
+  };
+</script>
+<script src="host-shim.js"></script>
+<script src="tex-svg-full.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="toolbar" role="toolbar">
+  <div class="group">
+    <button id="projects-toggle" title="Your projects (Ctrl+P)">Projects</button>
+    <button id="files-toggle" title="Show or hide the project's files" hidden>Files</button>
+    <button data-cmd="new" title="New (Ctrl+N)">New</button>
+    <button data-cmd="open" title="Open (Ctrl+O)">Open</button>
+    <button data-cmd="save" title="Save (Ctrl+S, Ctrl+Shift+S to save as)">Save</button>
+    <button id="templates-toggle" title="Import a conference template or any .tex, .zip or .tar.gz from the web (Ctrl+T)">Templates</button>
+  </div>
+  <div class="group">
+    <select id="snippets" title="Insert at the cursor">
+      <option value="">Insert…</option>
+    </select>
+    <button id="macros-toggle" title="Your \newcommand definitions, used by every document">Macros</button>
+    <select id="layout" title="Page layout of the preview. Auto uses two columns for twocolumn documents and two-column venue styles (ACL, CVPR, IJCAI, AAAI, ICML, IEEE, ACM sigconf…)">
+      <option value="auto">Auto layout</option>
+      <option value="one">One column</option>
+      <option value="two">Two columns</option>
+    </select>
+    <button id="tikz-toggle" title="View the document's TikZ pictures as images (Ctrl+G)">TikZ <span id="tikz-count" class="badge"></span></button>
+  </div>
+  <div class="group">
+    <button data-cmd="exportPdf" title="Save the preview as a PDF">PDF</button>
+    <button data-cmd="exportHtml" title="Save the preview as an HTML page">HTML</button>
+    <button data-cmd="saveZip" title="Save as a .zip: the document and, for an imported template, the whole kit (styles, .bib, figures)">ZIP</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="group">
+    <button id="font-down" title="Smaller (Ctrl+-)">A−</button>
+    <span id="font-size" class="readout">20</span>
+    <button id="font-up" title="Larger (Ctrl+=)">A+</button>
+    <button id="theme" title="Light or dark">Dark</button>
+    <button id="help-toggle" title="Help (F1)">?</button>
+  </div>
+</header>
+
+<section id="macros-panel" hidden>
+  <label for="macros">Macros, applied before every document, e.g. <code>\newcommand{\R}{\mathbb{R}}</code></label>
+  <textarea id="macros" spellcheck="false" rows="3"></textarea>
+  <span id="macros-status" class="muted"></span>
+</section>
+
+<main id="split">
+  <aside id="files" hidden aria-label="Project files">
+    <div class="files-head">
+      <button id="files-root" class="files-title" title="New files go in the folder last clicked; click here for the project's top folder"><span id="files-title">Files</span></button>
+      <button id="new-file" title="New file in the selected folder">+ File</button>
+      <button id="new-folder" title="New folder in the selected folder">+ Folder</button>
+    </div>
+    <div id="file-tree"></div>
+  </aside>
+  <div id="editor-wrap">
+    <pre id="highlight" aria-hidden="true"><code id="highlight-code"></code></pre>
+    <textarea id="editor" spellcheck="false" aria-label="LaTeX source"></textarea>
+  </div>
+  <div id="divider" role="separator" aria-orientation="vertical" title="Drag to resize"></div>
+  <article id="preview" aria-live="polite"></article>
+</main>
+
+<footer class="statusbar">
+  <span id="doc-name">Untitled</span>
+  <span id="preview-of" class="muted"></span>
+  <span id="status" class="muted">Loading MathJax…</span>
+  <span class="muted">Click an equation to copy it · double-click the preview to find the source</span>
+</footer>
+
+<div id="eqmenu" class="menu" hidden>
+  <button data-eq="source">Show in source</button>
+  <hr>
+  <button data-eq="tex">Copy LaTeX</button>
+  <button data-eq="mathml">Copy MathML</button>
+  <button data-eq="svg">Copy SVG</button>
+  <button data-eq="png">Copy image</button>
+  <hr>
+  <button data-eq="saveSvg">Save SVG…</button>
+  <button data-eq="savePng">Save PNG…</button>
+</div>
+
+<div id="help" class="modal" hidden>
+  <div class="card">
+    <h2>LaTeX Renderer</h2>
+    <p>Type on the left; the preview on the right follows as you type.</p>
+    <ul>
+      <li>Inline math: <code>$…$</code> or <code>\(…\)</code>. Display math: <code>$$…$$</code>, <code>\[…\]</code>,
+        or environments such as <code>align</code>, <code>equation</code>, <code>gather</code>, <code>cases</code>, <code>pmatrix</code>.</li>
+      <li>Text between formulas becomes paragraphs (split on blank lines). <code>\section{…}</code> and
+        <code>\subsection{…}</code> on their own line become headings. <code>%</code> starts a comment.</li>
+      <li><code>\newcommand</code> works in a document and in the Macros panel; <code>\label</code>/<code>\eqref</code> and
+        equation numbers work.</li>
+      <li>Click an equation for Copy LaTeX, MathML, SVG or image, and Save SVG or PNG.</li>
+      <li>Full documents work too: the preview shows the body with its title, abstract, sections, lists and
+        theorems; figures and tables appear as placeholders. <code>\newcommand</code> in the preamble is applied.</li>
+      <li>Templates imports an upcoming venue's author kit, or any <code>.tex</code>, <code>.zip</code> or arXiv source by address.</li>
+      <li><strong>TikZ</strong> (Ctrl+G) compiles each <code>tikzpicture</code> and <code>tikzcd</code> into an image in its own
+        viewer: zoom, step through them, copy or save as SVG or PNG. Click a TikZ placeholder in the preview to open it.</li>
+      <li><strong>ZIP</strong> saves the document as a .zip; for an imported template, with the whole kit.</li>
+      <li><strong>Projects</strong> (Ctrl+P): every paper is a folder in Documents\LaTeX Projects. Switch between them,
+        create, rename, delete or open the folder. <code>\input</code> and <code>\include</code> files of the project show in the preview.</li>
+      <li>Drop a <code>.tex</code> file on the window to open it.</li>
+    </ul>
+    <p class="muted">Ctrl+P projects · Ctrl+N new · Ctrl+O open · Ctrl+S save · Ctrl+Shift+S save as · Ctrl+T templates · Ctrl+G TikZ · Ctrl+= / Ctrl+- size · F1 help</p>
+    <p class="muted">Rendering by MathJax 3 (Apache-2.0), bundled; works offline.</p>
+    <button id="help-close">Close</button>
+  </div>
+</div>
+
+<div id="templates" class="modal" hidden>
+  <div class="card wide">
+    <h2>Import a template</h2>
+    <p class="muted">Official author kits of venues whose submission deadline is still ahead
+      (<span id="today"></span>). A venue drops off this list once its deadline passes.</p>
+    <div id="template-list" class="template-list"></div>
+    <p id="template-none" class="muted" hidden>No listed venue has an open deadline. Paste a kit's address below.</p>
+    <h3>From a web address</h3>
+    <p class="muted">A <code>.tex</code> file, a <code>.zip</code> author kit, an arXiv source
+      (<code>https://arxiv.org/e-print/…</code>) or a GitHub file page.</p>
+    <form id="url-form" class="url-row">
+      <input id="url" type="url" placeholder="https://…" spellcheck="false" aria-label="Address of a .tex, .zip or .tar.gz">
+      <button type="submit">Import</button>
+    </form>
+    <div id="pick" hidden>
+      <p>This download has several documents. Choose the main file:</p>
+      <div id="pick-list" class="template-list"></div>
+    </div>
+    <p id="import-status" class="muted" role="status"></p>
+    <button id="templates-close">Close</button>
+  </div>
+</div>
+
+<div id="projects" class="modal" hidden>
+  <div class="card wide">
+    <h2>Projects</h2>
+    <p class="muted">Each project is a folder with its main <code>.tex</code> and the files it uses, in
+      <code id="projects-root"></code>. Imported templates become projects.</p>
+    <form id="new-project-form" class="url-row">
+      <input id="new-project-name" type="text" placeholder="New project name" spellcheck="false" aria-label="New project name">
+      <button type="submit">New project</button>
+      <button type="button" id="projects-import">Import template…</button>
+    </form>
+    <div id="project-list" class="template-list"></div>
+    <p id="project-none" class="muted" hidden>No projects yet. Create one above, or import a template.</p>
+    <button id="projects-close">Close</button>
+  </div>
+</div>
+
+<div id="tikzview" class="modal" tabindex="-1" hidden>
+  <div class="viewer">
+    <header class="viewer-bar">
+      <strong>TikZ</strong>
+      <button id="tikz-prev" title="Previous picture (←)">‹</button>
+      <span id="tikz-pos" class="readout"></span>
+      <button id="tikz-next" title="Next picture (→)">›</button>
+      <span class="sep"></span>
+      <button id="tikz-zoom-out" title="Zoom out (-)">−</button>
+      <span id="tikz-zoom" class="readout"></span>
+      <button id="tikz-zoom-in" title="Zoom in (+)">+</button>
+      <button id="tikz-fit" title="Fit to the window (0)">Fit</button>
+      <span class="sep"></span>
+      <button data-tikz="png" title="Copy the picture as an image">Copy image</button>
+      <button data-tikz="svg" title="Copy the picture as SVG">Copy SVG</button>
+      <button data-tikz="tex" title="Copy the picture's LaTeX">Copy LaTeX</button>
+      <button data-tikz="saveSvg">Save SVG…</button>
+      <button data-tikz="savePng">Save PNG…</button>
+      <span class="spacer"></span>
+      <button id="tikz-close" title="Close (Esc)">Close</button>
+    </header>
+    <div id="tikz-canvas"><div id="tikz-image"></div></div>
+    <footer class="viewer-foot">
+      <span id="tikz-status" class="muted"></span>
+      <details id="tikz-source-box"><summary>Source</summary><pre id="tikz-source"></pre></details>
+    </footer>
+  </div>
+</div>
+
+<div id="toast" role="status" hidden></div>
+<div id="stage" aria-hidden="true"></div>
+<script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () { });</script>
+</body>
+</html>
